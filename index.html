@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BEC Instruction Audit | Review Tool</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --gold: #C5A028;
+            --gold-light: #E8C14D;
+            --noir: #0D1117;
+            --charcoal: #161B22;
+            --white: #F0F6FC;
+            --gray: #8B949E;
+            --red: #F85149;
+            --green: #238636;
+        }
+
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--noir);
+            color: var(--white);
+            font-family: 'Montserrat', sans-serif;
+            line-height: 1.6;
+        }
+
+        .container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+
+        header { text-align: center; margin-bottom: 50px; border-bottom: 2px solid var(--gold); padding-bottom: 20px; }
+        h1 { font-family: 'Playfair Display', serif; font-size: 2.5rem; color: var(--gold); margin: 0; }
+        .subtitle { color: var(--gray); text-transform: uppercase; letter-spacing: 2px; font-size: 0.9rem; }
+
+        .setup-card { background: var(--charcoal); padding: 30px; border-radius: 15px; border: 1px solid var(--gold); text-align: center; margin-bottom: 40px; }
+        input[type="text"] { 
+            background: #000; border: 1px solid var(--gray); color: #fff; padding: 12px; 
+            border-radius: 8px; width: 250px; font-size: 1rem; text-align: center;
+        }
+        .btn-start { background: var(--gold); color: #000; border: none; padding: 12px 30px; border-radius: 8px; font-weight: bold; cursor: pointer; margin-left: 10px; }
+
+        .section-header { color: var(--gold-light); border-left: 4px solid var(--gold); padding-left: 15px; margin: 40px 0 20px; }
+
+        .audit-item { background: var(--charcoal); padding: 25px; border-radius: 15px; margin-bottom: 25px; border: 1px solid #30363D; transition: border-color 0.3s; }
+        .audit-item:hover { border-color: var(--gold); }
+        .audit-item.answered { border-left: 5px solid var(--green); }
+
+        .phrase-text { font-family: monospace; background: #000; padding: 15px; border-radius: 8px; display: block; margin-bottom: 15px; color: #79C0FF; border: 1px solid #222; }
+        .suggested-fix { font-style: italic; color: var(--gray); font-size: 0.9rem; margin-bottom: 20px; display: block; }
+        .suggested-fix b { color: var(--white); }
+
+        .decision-grid { display: flex; gap: 10px; margin-bottom: 20px; }
+        .decision-btn { 
+            flex: 1; padding: 12px; border: 1px solid #444; background: transparent; 
+            color: var(--white); border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        .decision-btn.active-yes { background: var(--green); border-color: var(--green); }
+        .decision-btn.active-no { background: var(--red); border-color: var(--red); }
+        .decision-btn.active-modify { background: var(--gold); color: #000; border-color: var(--gold); }
+
+        textarea { 
+            width: 100%; background: #000; border: 1px solid #333; color: #fff; 
+            padding: 12px; border-radius: 8px; font-family: inherit; resize: vertical; min-height: 60px;
+            box-sizing: border-box;
+        }
+
+        .submit-section { text-align: center; margin-top: 60px; padding-top: 40px; border-top: 2px solid #30363D; }
+        .btn-main { 
+            background: var(--gold); color: #000; border: none; padding: 18px 40px; 
+            border-radius: 12px; font-size: 1.1rem; font-weight: bold; cursor: pointer; margin: 10px;
+            box-shadow: 0 4px 15px rgba(197, 160, 40, 0.3);
+        }
+        .btn-secondary { background: transparent; color: var(--gold); border: 2px solid var(--gold); padding: 16px 30px; border-radius: 12px; font-weight: bold; cursor: pointer; margin: 10px; }
+
+        .progress-bar { position: fixed; top: 0; left: 0; height: 5px; background: var(--gold); width: 0%; z-index: 1000; transition: width 0.3s; }
+
+        @media (max-width: 600px) {
+            .decision-grid { flex-direction: column; }
+            h1 { font-size: 1.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="progress-bar" id="progress"></div>
+
+<div class="container">
+    <header>
+        <h1>BEC Instruction Audit</h1>
+        <div class="subtitle">Refining Script Rules for Human Clarity</div>
+    </header>
+
+    <div id="setup" class="setup-card">
+        <p>Welcome. How should we address you today?</p>
+        <input type="text" id="user-name" value="Dr. William">
+        <button class="btn-start" onclick="startAudit()">Begin Review</button>
+    </div>
+
+    <div id="audit-tool" style="display:none;">
+        <h2 id="greeting" style="color: var(--gold); margin-bottom: 30px;"></h2>
+        
+        <div class="section-header">PART 1: PHRASE AUDIT</div>
+        <div id="phrases-container"></div>
+
+        <div class="section-header">PART 2: STRUCTURAL RULES</div>
+        <div id="rules-container"></div>
+
+        <div class="submit-section">
+            <button class="btn-main" onclick="generateReport()">Generate Final Report</button>
+            <p style="color: var(--gray); font-size: 0.8rem; margin-top: 15px;">This will generate a Markdown file for Claude and an email draft.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const auditData = {
+        phrases: [
+            { id: 'p1', text: 'Mid-video CTA — exact same wording: "Quick pause — if you\'re getting value..."', fix: 'Replace with a rotation bank of 3-4 options.' },
+            { id: 'p2', text: '"even when [X], even when [Y], even when [Z]" — required triple qualifier', fix: 'Remove mandatory requirement, let writer choose naturally.' },
+            { id: 'p3', text: '"Let\'s break it down." — required end of every stakes section', fix: 'Replace with varied transitions.' },
+            { id: 'p4', text: '"And if you can recognize yourself in these… you can fix it."', fix: 'Remove rigid requirement.' },
+            { id: 'p5', text: '"Here\'s your Business Execution Central challenge today:"', fix: 'Vary the challenge intro phrasing.' },
+            { id: 'p6', text: '"Let\'s get serious." — required end of every hook', fix: 'Trust writer to find a natural transition.' },
+            { id: 'p7', text: '"Welcome to Business Execution Central — where Leaders get it done."', fix: 'Keep as branding, but allow slight variation.' },
+            { id: 'p8', text: '"Your move. Let\'s go." — required sign-off', fix: 'Allow 2-3 alternate high-energy sign-offs.' }
+        ],
+        rules: [
+            { id: 'r1', title: 'A. Rigid list item template', desc: 'Teaser → Title → Explanation → Bullets → Scenario → Closer', fix: 'Keep elements as guidance but allow varied order/inclusion.' },
+            { id: 'r2', title: 'B. Anti-AI-tell rules are themselves AI-like', desc: 'Rigid rotation rules for replacement phrases.', fix: 'Remove the "never use same twice" rotation rules. Trust natural language.' },
+            { id: 'r3', title: 'C. Rigid sentence length constraints', desc: 'Hard limits: 5-15 words average, max 25 per line.', fix: 'Keep as guidance for "punchiness," not a hard numerical rule.' },
+            { id: 'r4', title: 'D. Hook template sequence', desc: 'Reframe → Consequence → Challenge → Intro → Topic → Transition.', fix: 'Keep the goal (challenge belief), remove the fixed sequence.' },
+            { id: 'r5', title: 'E. "Here\'s the truth most [experts] won\'t tell you"', desc: 'Mandatory guru-busting line.', fix: 'Remove template; let the insight stand on its own.' },
+            { id: 'r6', title: 'F. Fixed closing "Because [topic] dies when execution begins."', desc: 'Fill-in-the-blank emotional frame.', fix: 'Write fresh closing line tied to specific topic.' },
+            { id: 'r7', title: 'G. Fixed 9-beat closing sequence', desc: 'Rigid ending checklist.', fix: 'Keep required elements but allow sequence variation.' },
+            { id: 'r8', title: 'H. "Hit different" in CTA bank', desc: 'AI-detectable cliché phrasing.', fix: 'Remove "hit different"; use fresher language.' },
+            { id: 'r9', title: 'I. Micro-story requirement', desc: 'Mandatory 1-2 stories per script.', fix: 'Encourage stories but remove the "MUST" checkbox.' }
+        ]
+    };
+
+    let responses = {};
+
+    function startAudit() {
+        const name = document.getElementById('user-name').value;
+        document.getElementById('setup').style.display = 'none';
+        document.getElementById('audit-tool').style.display = 'block';
+        document.getElementById('greeting').innerText = `Hello, ${name}. Your feedback is critical.`;
+        renderAudit();
+        window.scrollTo(0, 0);
+    }
+
+    function renderAudit() {
+        const pCont = document.getElementById('phrases-container');
+        const rCont = document.getElementById('rules-container');
+
+        auditData.phrases.forEach(item => {
+            pCont.appendChild(createItem(item, 'phrase'));
+        });
+
+        auditData.rules.forEach(item => {
+            rCont.appendChild(createItem(item, 'rule'));
+        });
+    }
+
+    function createItem(item, type) {
+        const div = document.createElement('div');
+        div.className = 'audit-item';
+        div.id = `item-${item.id}`;
+        
+        const content = type === 'phrase' 
+            ? `<span class="phrase-text">${item.text}</span>` 
+            : `<div style="font-weight:bold; margin-bottom:5px;">${item.title}</div><div style="font-size:0.85rem; color:#8B949E; margin-bottom:15px;">${item.desc}</div>`;
+
+        div.innerHTML = `
+            ${content}
+            <span class="suggested-fix"><b>Suggested Fix:</b> ${item.fix}</span>
+            <div class="decision-grid">
+                <button class="decision-btn" id="btn-yes-${item.id}" onclick="makeDecision('${item.id}', 'YES')">YES (Update)</button>
+                <button class="decision-btn" id="btn-no-${item.id}" onclick="makeDecision('${item.id}', 'NO')">NO (Keep Original)</button>
+                <button class="decision-btn" id="btn-mod-${item.id}" onclick="makeDecision('${item.id}', 'MODIFY')">MODIFY</button>
+            </div>
+            <textarea placeholder="Specific comments or alternative wording..." oninput="updateComment('${item.id}', this.value)"></textarea>
+        `;
+        return div;
+    }
+
+    function makeDecision(id, decision) {
+        responses[id] = responses[id] || { decision: '', comment: '' };
+        responses[id].decision = decision;
+
+        // Visual updates
+        const btnPrefixes = { 'YES': 'yes-', 'NO': 'no-', 'MODIFY': 'mod-' };
+        ['yes-', 'no-', 'mod-'].forEach(p => {
+            document.getElementById(`btn-${p}${id}`).className = 'decision-btn';
+        });
+
+        const activeClass = decision === 'YES' ? 'active-yes' : (decision === 'NO' ? 'active-no' : 'active-modify');
+        document.getElementById(`btn-${btnPrefixes[decision]}${id}`).classList.add(activeClass);
+        document.getElementById(`item-${id}`).classList.add('answered');
+        
+        updateProgress();
+    }
+
+    function updateComment(id, val) {
+        responses[id] = responses[id] || { decision: '', comment: '' };
+        responses[id].comment = val;
+    }
+
+    function updateProgress() {
+        const total = auditData.phrases.length + auditData.rules.length;
+        const answered = Object.keys(responses).filter(k => responses[k].decision).length;
+        document.getElementById('progress').style.width = `${(answered / total) * 100}%`;
+    }
+
+    function generateReport() {
+        const name = document.getElementById('user-name').value;
+        let md = `# BEC Instruction Review - ${name}\n`;
+        md += `Date: ${new Date().toLocaleDateString()}\n\n`;
+
+        auditData.phrases.forEach(p => {
+            const r = responses[p.id] || { decision: 'PENDING', comment: '' };
+            md += `### Phrase: ${p.text}\n`;
+            md += `- **Decision:** ${r.decision}\n`;
+            if (r.comment) md += `- **Comment:** ${r.comment}\n`;
+            md += `\n---\n\n`;
+        });
+
+        auditData.rules.forEach(rule => {
+            const r = responses[rule.id] || { decision: 'PENDING', comment: '' };
+            md += `### Rule: ${rule.title}\n`;
+            md += `- **Decision:** ${r.decision}\n`;
+            if (r.comment) md += `- **Comment:** ${r.comment}\n`;
+            md += `\n---\n\n`;
+        });
+
+        // Download link
+        const blob = new Blob([md], { type: 'text/markdown' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `BEC_Review_Results_${name.replace(/ /g, '_')}.md`;
+        a.click();
+
+        // Email attempt
+        const subject = encodeURIComponent(`BEC Instruction Review - ${name}`);
+        const body = encodeURIComponent(md.substring(0, 1500) + "\n\n(See attached file for full details)");
+        window.location.href = `mailto:steven@example.com?subject=${subject}&body=${body}`;
+
+        // Local server attempt (if receiver is running)
+        fetch('http://localhost:3000/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, responses, md })
+        }).catch(err => console.log("Local receiver not running. File downloaded manually."));
+    }
+</script>
+</body>
+</html>
